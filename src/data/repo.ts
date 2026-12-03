@@ -5,16 +5,22 @@ import type {
   ConfigItem,
   GrantBadgeInput,
   Household,
+  LocalPhoto,
   Observation,
   PointsLedger,
   ReviewActionInput,
   SubmitActionInput,
   SubmitObservationInput,
+  User,
 } from './types';
 
 export interface HouseholdRepo {
   list(filter?: { rt?: string }): Promise<Household[]>;
   getById(id: string): Promise<Household | undefined>;
+}
+
+export interface UserRepo {
+  whoami(token: string): Promise<User | null>;
 }
 
 export interface ActionRepo {
@@ -50,12 +56,22 @@ export interface ConfigRepo {
   list(): Promise<ConfigItem[]>;
 }
 
+export interface MediaRepo {
+  saveLocalPhoto(photo: LocalPhoto): Promise<LocalPhoto>;
+  getLocalPhoto(id: string): Promise<LocalPhoto | undefined>;
+  uploadPhoto(localPhotoId: string): Promise<string>;
+}
+
 export interface DataRepos {
   households: HouseholdRepo;
+  users: UserRepo;
   actions: ActionRepo;
   observations: ObservationRepo;
   points: PointsRepo;
   challenges: ChallengeRepo;
   badges: BadgeRepo;
   config: ConfigRepo;
+  media: MediaRepo;
+  getPendingRecordIds?: () => Promise<Set<string>>;
+  resetDemoData?: () => Promise<void>;
 }

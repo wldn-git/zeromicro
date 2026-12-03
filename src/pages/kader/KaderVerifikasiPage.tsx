@@ -14,7 +14,7 @@ import {
 } from '../../components/neu';
 import { ACTION_LABELS, ACTION_POINTS } from '../../domain/gamification';
 import type { Action, Household } from '../../domain/types';
-import { getRepositories } from '../../repositories';
+import { getDataRepos } from '../../data';
 import { useAuthStore } from '../../stores/useAuthStore';
 
 export function KaderVerifikasiPage() {
@@ -32,10 +32,10 @@ export function KaderVerifikasiPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
 
   const loadData = async () => {
-    const repos = getRepositories();
+    const repos = getDataRepos();
     // Isolasi hak akses ketat: hanya muat data RT milik Kader
     const [rtHouseholds, rtActions] = await Promise.all([
-      repos.households.listByRt(rt),
+      repos.households.list({ rt }),
       repos.actions.list({ rt }),
     ]);
     setHouseholdsMap(new Map(rtHouseholds.map((h) => [h.id, h])));
@@ -56,7 +56,7 @@ export function KaderVerifikasiPage() {
     setBusyId(action.id);
     setFeedback(null);
     try {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       await repos.actions.review({
         action_id: action.id,
         verifier_id: userId,
@@ -83,7 +83,7 @@ export function KaderVerifikasiPage() {
     setRejectError(null);
     setFeedback(null);
     try {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       await repos.actions.review({
         action_id: action.id,
         verifier_id: userId,

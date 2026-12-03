@@ -6,7 +6,6 @@ import {
   WifiOff,
 } from 'lucide-react';
 import { retrySyncQueueNow } from '../../data';
-import { getSyncEngine } from '../../repositories';
 import { useSyncStore } from '../../stores/useSyncStore';
 
 /**
@@ -74,14 +73,7 @@ export function SyncStatusBadge() {
  * Banner status sinkron penuh (menunggu / gagal / offline) beserta tombol "Coba lagi".
  */
 export function OfflineBanner() {
-  const {
-    isOnline,
-    pendingCount,
-    failedCount,
-    isSyncing,
-    setSyncing,
-    markSyncedNow,
-  } = useSyncStore();
+  const { isOnline, pendingCount, failedCount, isSyncing } = useSyncStore();
 
   const totalWaiting = pendingCount + failedCount;
 
@@ -91,16 +83,7 @@ export function OfflineBanner() {
 
   const handleRetry = async () => {
     if (!isOnline || isSyncing) return;
-    setSyncing(true);
-    try {
-      await retrySyncQueueNow();
-      const res = await getSyncEngine().flush();
-      if (res.synced > 0) {
-        markSyncedNow();
-      }
-    } finally {
-      setSyncing(false);
-    }
+    await retrySyncQueueNow();
   };
 
   const hasFailure = failedCount > 0;

@@ -12,6 +12,8 @@ export interface Job {
   status: JobStatus;
   attempts: number;
   nextTryAt: number; // epoch ms
+  sendingStartedAt?: number; // epoch ms untuk deteksi job tersangkut di 'sending'
+  syncedAt?: number; // epoch ms untuk pemangkasan job lama
   lastError?: string;
   createdAt: number; // epoch ms (FIFO)
 }

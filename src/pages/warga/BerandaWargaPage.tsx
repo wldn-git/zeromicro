@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   Camera,
   ChevronRight,
@@ -16,6 +16,7 @@ import {
   NeuDayDot,
   NeuProgress,
 } from '../../components/neu';
+import { getDataRepos, getDataSource } from '../../data';
 import { getWeekStartMondayWib, toWibDateString } from '../../domain/date';
 import {
   ACTION_LABELS,
@@ -26,13 +27,13 @@ import {
   type WeeklyDayStatus,
 } from '../../domain/gamification';
 import type { Action, Challenge, RtWeeklyStat } from '../../domain/types';
-import { getRepositories, getSyncEngine } from '../../repositories';
 import { useAuthStore } from '../../stores/useAuthStore';
 import { useSyncStore } from '../../stores/useSyncStore';
 
 interface DashboardData {
   points: number;
   streak: number;
+  pendingTodayCount: number;
   challengeTitle: string;
   weekDays: WeeklyDayStatus[];
   rtStat: RtWeeklyStat | null;
@@ -57,14 +58,15 @@ function getGreetingWib(): string {
 export function BerandaWargaPage() {
   const { householdId, householdName, rt, rw } = useAuthStore();
   const { pendingCount, lastSyncedAt } = useSyncStore();
+  const navigate = useNavigate();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
-  const isMockMode = import.meta.env.VITE_REPO_MODE !== 'sheets';
+  const isMockMode = getDataSource() === 'mock';
 
   useEffect(() => {
     let active = true;
     async function load() {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       const todayWib = toWibDateString();
       const weekStart = getWeekStartMondayWib(todayWib);
 
@@ -76,20 +78,28 @@ export function BerandaWargaPage() {
         targetStr,
         pendingSyncIds,
       ] = await Promise.all([
-        repos.households.listByRt(),
+        repos.households.list(),
         repos.actions.list(),
-        repos.pointsLedger.list(),
+        repos.points.list(),
         repos.challenges.getCurrent(weekStart),
         repos.config.get('target_rt_persen'),
-        getSyncEngine().getPendingRecordIds(),
+        repos.getPendingRecordIds
+          ? repos.getPendingRecordIds()
+          : Promise.resolve(new Set<string>()),
       ]);
 
       const targetPercent = Number(targetStr ?? 70) || 70;
       const points = calculateHouseholdPoints(allLedger, householdId);
+      // S5: Streak resmi hanya menghitung aksi approved (konsisten dengan Kader)
       const streak = calculateStreakDays(allActions, householdId, todayWib, [
         'approved',
-        'pending',
       ]);
+      const pendingTodayCount = allActions.filter(
+        (a) =>
+          a.household_id === householdId &&
+          a.status === 'pending' &&
+          a.tanggal === todayWib
+      ).length;
       const weekDays = getWeeklyChallengeDays(
         allActions,
         householdId,
@@ -113,6 +123,7 @@ export function BerandaWargaPage() {
         setData({
           points,
           streak,
+          pendingTodayCount,
           challengeTitle:
             (challenge as Challenge | undefined)?.judul ??
             'Minggu tanpa plastik sekali pakai',
@@ -195,6 +206,11 @@ export function BerandaWargaPage() {
               {data.streak}{' '}
               <span className="text-base font-bold">hari</span>
             </p>
+            {data.pendingTodayCount > 0 && (
+              <span className="text-[11px] font-bold text-[#1F2D27]">
+                +{data.pendingTodayCount} menunggu verifikasi
+              </span>
+            )}
           </div>
         </div>
       </NeuCard>
@@ -221,12 +237,14 @@ export function BerandaWargaPage() {
           ))}
         </div>
 
-        <Link to="/bukti" className="block">
-          <NeuButton variant="primary" fullWidth>
-            <Camera className="w-5 h-5" aria-hidden="true" />
-            <span>Kirim bukti hari ini</span>
-          </NeuButton>
-        </Link>
+        <NeuButton
+          variant="primary"
+          fullWidth
+          onClick={() => navigate('/bukti')}
+        >
+          <Camera className="w-5 h-5" aria-hidden="true" />
+          <span>Kirim bukti hari ini</span>
+        </NeuButton>
       </NeuCard>
 
       {/* Progress RT dengan Track Inset */}

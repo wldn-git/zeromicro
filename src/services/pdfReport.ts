@@ -1,4 +1,4 @@
-import { jsPDF } from 'jspdf';
+import type { jsPDF } from 'jspdf';
 import type { CoordinatorKpis } from '../domain/advocacy';
 import type { Observation, RtWeeklyStat } from '../domain/types';
 
@@ -14,9 +14,13 @@ export interface MusyawarahReportInput {
 
 /**
  * Membangun dokumen PDF 1–2 halaman untuk bahan Musyawarah Desa ZeroMikro.
+ * Memakai dynamic import('jspdf') agar tidak membebani bundle awal warga.
  */
-export function buildMusyawarahPdfDoc(input: MusyawarahReportInput): jsPDF {
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+export async function buildMusyawarahPdfDoc(
+  input: MusyawarahReportInput
+): Promise<jsPDF> {
+  const { jsPDF: JsPDF } = await import('jspdf');
+  const doc = new JsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
   const pageWidth = doc.internal.pageSize.getWidth();
   const margin = 16;
   const maxTextWidth = pageWidth - margin * 2;
@@ -165,8 +169,10 @@ export function buildMusyawarahPdfDoc(input: MusyawarahReportInput): jsPDF {
   return doc;
 }
 
-export function downloadMusyawarahPdf(input: MusyawarahReportInput): string {
-  const doc = buildMusyawarahPdfDoc(input);
+export async function downloadMusyawarahPdf(
+  input: MusyawarahReportInput
+): Promise<string> {
+  const doc = await buildMusyawarahPdfDoc(input);
   const filename = `ZeroMikro_Musyawarah_Desa_${input.generatedDateWib}.pdf`;
   doc.save(filename);
   return filename;

@@ -12,7 +12,7 @@ import {
   calculateRtWeeklyStats,
 } from '../../domain/gamification';
 import type { ActionType, RtWeeklyStat } from '../../domain/types';
-import { getRepositories } from '../../repositories';
+import { getDataRepos } from '../../data';
 import { useAuthStore } from '../../stores/useAuthStore';
 
 export function PeringkatPage() {
@@ -25,7 +25,7 @@ export function PeringkatPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       const todayWib = toWibDateString();
       const weekStart = getWeekStartMondayWib(todayWib);
 
@@ -37,9 +37,9 @@ export function PeringkatPage() {
         observations,
         targetStr,
       ] = await Promise.all([
-        repos.households.listByRt(),
+        repos.households.list(),
         repos.actions.list(),
-        repos.pointsLedger.list(),
+        repos.points.list(),
         repos.badges.list(),
         repos.observations.list(),
         repos.config.get('target_rt_persen'),

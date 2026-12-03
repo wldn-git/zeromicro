@@ -29,7 +29,7 @@ export async function prefetchRtMapTiles(
     for (let dx = -1; dx <= 1; dx++) {
       for (let dy = -1; dy <= 1; dy++) {
         urls.push(
-          `https://a.tile.openstreetmap.org/${z}/${center.x + dx}/${center.y + dy}.png`
+          `https://tile.openstreetmap.org/${z}/${center.x + dx}/${center.y + dy}.png`
         );
       }
     }

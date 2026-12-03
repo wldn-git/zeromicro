@@ -19,6 +19,7 @@ export function NeuDayDot({
 
   return (
     <div
+      role="img"
       className="flex flex-col items-center gap-1.5"
       aria-label={`${dayLabel}: ${statusText}`}
     >

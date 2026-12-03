@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import type { UserRole } from '../domain/types';
+import { persist } from 'zustand/middleware';
+import type { User, UserRole } from '../domain/types';
 
 export type { UserRole };
 
@@ -11,6 +12,7 @@ export interface DemoSession {
   householdName: string;
   rt: string;
   rw: string;
+  authenticated: boolean;
 }
 
 const ROLE_PRESETS: Record<UserRole, DemoSession> = {
@@ -22,6 +24,7 @@ const ROLE_PRESETS: Record<UserRole, DemoSession> = {
     householdName: 'Keluarga Pak Jawin',
     rt: 'RT 03',
     rw: 'RW 05',
+    authenticated: true,
   },
   kader: {
     role: 'kader',
@@ -31,6 +34,7 @@ const ROLE_PRESETS: Record<UserRole, DemoSession> = {
     householdName: 'Kader RT 03',
     rt: 'RT 03',
     rw: 'RW 05',
+    authenticated: true,
   },
   koordinator: {
     role: 'koordinator',
@@ -40,14 +44,60 @@ const ROLE_PRESETS: Record<UserRole, DemoSession> = {
     householdName: 'Pendamping & Perangkat Desa',
     rt: 'Semua RT',
     rw: 'RW 05',
+    authenticated: true,
   },
 };
 
-interface AuthState extends DemoSession {
-  switchRole: (role: UserRole) => void;
+export function getDefaultPathForRole(role: UserRole): string {
+  if (role === 'kader') return '/kader';
+  if (role === 'koordinator') return '/koordinator';
+  return '/';
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
-  ...ROLE_PRESETS.warga,
-  switchRole: (role) => set(ROLE_PRESETS[role]),
-}));
+interface AuthState extends DemoSession {
+  switchRole: (role: UserRole) => void;
+  loginWithUser: (user: User, token: string, householdName?: string) => void;
+  logout: () => void;
+}
+
+export const useAuthStore = create<AuthState>()(
+  persist(
+    (set) => ({
+      ...ROLE_PRESETS.warga,
+      switchRole: (role) => set(ROLE_PRESETS[role]),
+      loginWithUser: (user, token, householdName) => {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.setItem('zeromikro_token', token);
+        }
+        set({
+          role: user.role,
+          userId: user.id,
+          householdId: user.household_id,
+          userName: user.nama,
+          householdName:
+            householdName ??
+            (user.role === 'kader'
+              ? `Kader ${user.rt}`
+              : user.role === 'koordinator'
+                ? 'Koordinator RW 05'
+                : user.nama),
+          rt: user.rt,
+          rw: 'RW 05',
+          authenticated: true,
+        });
+      },
+      logout: () => {
+        if (typeof localStorage !== 'undefined') {
+          localStorage.removeItem('zeromikro_token');
+        }
+        set({
+          ...ROLE_PRESETS.warga,
+          authenticated: false,
+        });
+      },
+    }),
+    {
+      name: 'zeromikro_auth',
+    }
+  )
+);

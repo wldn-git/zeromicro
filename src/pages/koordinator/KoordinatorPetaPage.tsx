@@ -3,7 +3,7 @@ import { Lock } from 'lucide-react';
 import { FindingsMap } from '../../components/map/FindingsMap';
 import { NeuCard } from '../../components/neu';
 import type { Observation } from '../../domain/types';
-import { getRepositories } from '../../repositories';
+import { getDataRepos } from '../../data';
 import { useAuthStore } from '../../stores/useAuthStore';
 
 export function KoordinatorPetaPage() {
@@ -14,7 +14,7 @@ export function KoordinatorPetaPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       const list = await repos.observations.list();
       if (active) {
         setObservations(list);

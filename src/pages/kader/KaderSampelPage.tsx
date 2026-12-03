@@ -11,7 +11,7 @@ import {
 import { NeuButton, NeuCard, NeuInput } from '../../components/neu';
 import { toWibDateString } from '../../domain/date';
 import type { Observation, ParticleDominance } from '../../domain/types';
-import { getRepositories } from '../../repositories';
+import { getDataRepos } from '../../data';
 import {
   compressImageFile,
   formatKb,
@@ -46,7 +46,7 @@ export function KaderSampelPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadSamples = async () => {
-    const repos = getRepositories();
+    const repos = getDataRepos();
     // Isolasi hak akses: hanya sampel air got milik RT Kader
     const list = await repos.observations.list({ rt, jenis: 'air_got' });
     setSamples(list);
@@ -110,7 +110,7 @@ export function KaderSampelPage() {
 
     setSubmitting(true);
     try {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       let photoId: string | undefined;
       let fotoUrl = '/icons/icon-192.png';
 

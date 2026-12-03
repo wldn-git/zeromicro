@@ -17,7 +17,7 @@ import {
   calculateStreakDays,
 } from '../../domain/gamification';
 import type { Action, ActionType } from '../../domain/types';
-import { getRepositories, getSyncEngine } from '../../repositories';
+import { getDataRepos } from '../../data';
 import {
   compressImageFile,
   formatKb,
@@ -54,10 +54,12 @@ export function KirimBuktiPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadHistory = async () => {
-    const repos = getRepositories();
+    const repos = getDataRepos();
     const [actions, pendingIds] = await Promise.all([
       repos.actions.list({ householdId }),
-      getSyncEngine().getPendingRecordIds(),
+      repos.getPendingRecordIds
+        ? repos.getPendingRecordIds()
+        : Promise.resolve(new Set<string>()),
     ]);
     setHistory(actions);
     setPendingSyncIds(pendingIds);
@@ -97,7 +99,7 @@ export function KirimBuktiPage() {
 
     setSubmitting(true);
     try {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       const photoId = crypto.randomUUID();
       await repos.media.saveLocalPhoto({
         id: photoId,

@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { getWeekStartMondayWib } from '../domain/date';
 import { ACTION_POINTS, calculateHouseholdPoints } from '../domain/gamification';
-import { buildSeedData } from '../repositories/seed';
+import { buildSeedData } from './mock/seed';
 import { createMockDataRepos } from './mock';
 import type { DataRepos } from './repo';
 import {
@@ -81,6 +81,7 @@ function createFakeAppsScriptFetch(referenceDateWib: string): typeof fetch {
         const idx = actions.findIndex((a) => a.id === actionId);
         if (idx === -1) return fail('Data aksi tidak ditemukan.');
         const current = actions[idx];
+        if (current.status !== 'pending') return ok(current);
         const updated: Action = {
           ...current,
           status: decision,
@@ -270,6 +271,16 @@ describe.each(['mock', 'sheets'] as const)(
 
       const ledger = await repos.points.list({ householdId: 'hh-rt03-01' });
       expect(calculateHouseholdPoints(ledger, 'hh-rt03-01')).toBe(120);
+
+      // T2: Aksi yang sudah rejected tidak boleh berubah menjadi approved saat direview ulang
+      const reReviewed = await repos.actions.review({
+        action_id: actionId,
+        verifier_id: 'usr-kader-03',
+        decision: 'approved',
+      });
+      expect(reReviewed.status).toBe('rejected');
+      const ledgerAfter = await repos.points.list({ householdId: 'hh-rt03-01' });
+      expect(calculateHouseholdPoints(ledgerAfter, 'hh-rt03-01')).toBe(120);
     });
 
     it('ChallengeRepo mengembalikan tantangan minggu aktif', async () => {
@@ -347,6 +358,40 @@ describe.each(['mock', 'sheets'] as const)(
 );
 
 describe('Detail Implementasi Mock & Sheets', () => {
+  it('MockRepo menyimpan seed_week, mendukung resetDemoData, dan otomatis memberi bonus seri 3 hari (T5)', async () => {
+    const repos = createMockDataRepos({
+      delayMs: 0,
+      referenceDateWib: REF_DATE,
+    });
+    expect(await repos.config.get('seed_week')).toBe('2026-11-30');
+
+    // hh-rt03-20 belum punya aksi -> buat 3 hari berturut-turut dan setujui
+    const hhId = 'hh-rt03-20';
+    for (const date of ['2026-12-02', '2026-12-03', '2026-12-04']) {
+      const id = crypto.randomUUID();
+      await repos.actions.submit({
+        id,
+        household_id: hhId,
+        tanggal: date,
+        jenis_aksi: 'tas_belanja',
+      });
+      await repos.actions.review({
+        action_id: id,
+        verifier_id: 'usr-kader-03',
+        decision: 'approved',
+      });
+    }
+
+    const ledger = await repos.points.list({ householdId: hhId });
+    // 3 x 10 poin + 15 poin bonus seri 3 hari = 45 poin
+    expect(calculateHouseholdPoints(ledger, hhId)).toBe(45);
+
+    // Reset data contoh membersihkan aksi baru
+    await repos.resetDemoData?.();
+    const afterReset = await repos.points.list({ householdId: hhId });
+    expect(calculateHouseholdPoints(afterReset, hhId)).toBe(0);
+  });
+
   it('MockRepo menerapkan simulasi delay 150ms secara default', async () => {
     const repos = createMockDataRepos({ referenceDateWib: REF_DATE });
     const start = Date.now();

@@ -4,7 +4,10 @@ import { SheetsHttpError } from './client';
 import { SheetsOfflineDB, type Job } from './db';
 import {
   MAX_BACKOFF_MS,
+  STUCK_SENDING_MS,
+  SYNCED_RETENTION_MS,
   SyncQueue,
+  classifySyncError,
   computeExponentialBackoffMs,
 } from './syncQueue';
 
@@ -270,5 +273,56 @@ describe('Sheets SyncQueue (7 skenario offline-first)', () => {
 
     // Pastikan batas maksimum backoff + jitter adalah 5 menit (300_000ms)
     expect(computeExponentialBackoffMs(20, () => 1)).toBe(MAX_BACKOFF_MS);
+  });
+
+  it('8. Recovery job tersangkut di sending > 2 menit, cleanup foto pasca-synced, & klasifikasi error lock/kuota', async () => {
+    // K6: error lock / kuota Apps Script harus transient, bukan permanent
+    expect(
+      classifySyncError(new SheetsHttpError('Could not obtain lock', 503))
+    ).toBe('transient');
+    expect(
+      classifySyncError(new Error('Service invoked too many times for one day'))
+    ).toBe('transient');
+
+    // T3: job tersangkut di 'sending' lebih dari 2 menit
+    const job = await queue.enqueue({
+      type: 'action',
+      payload: { jenis_aksi: 'tas_belanja' },
+      photo: {
+        dataUrl: 'data:image/jpeg;base64,CCCC',
+        mimeType: 'image/jpeg',
+        sizeBytes: 9000,
+      },
+      createdAt: 1000,
+    });
+
+    await db.queue.update(job.id, {
+      status: 'sending',
+      sendingStartedAt: 1000,
+    });
+
+    const submitJob = vi.fn(async () => {});
+    const nowAfterStuck = 1000 + STUCK_SENDING_MS + 1000;
+    const res = await queue.flush(
+      {
+        uploadPhoto: async () => 'https://drive.google.com/thumbnail?id=1&sz=w800',
+        submitJob,
+      },
+      nowAfterStuck
+    );
+
+    expect(res).toMatchObject({ synced: 1, deferred: 0, failed: 0 });
+    expect(submitJob).toHaveBeenCalledTimes(1);
+    expect((await queue.getJob(job.id))?.status).toBe('synced');
+
+    // T4: foto lokal otomatis terhapus setelah synced
+    expect(await db.photos.count()).toBe(0);
+
+    // T4: job synced lebih lama dari 7 hari dipangkas
+    const pruned = await queue.pruneOldSyncedJobs(
+      nowAfterStuck + SYNCED_RETENTION_MS + 1000
+    );
+    expect(pruned).toBe(1);
+    expect(await db.queue.count()).toBe(0);
   });
 });

@@ -1,4 +1,4 @@
-import { addDaysWib, getWeekStartMondayWib, toWibDateString } from '../domain/date';
+import { addDaysWib, getWeekStartMondayWib, toWibDateString } from '../../domain/date';
 import type {
   Action,
   Badge,
@@ -8,7 +8,7 @@ import type {
   Observation,
   PointsLedger,
   User,
-} from '../domain/types';
+} from '../../domain/types';
 
 export interface SeedDataset {
   households: Household[];

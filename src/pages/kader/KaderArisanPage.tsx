@@ -7,9 +7,10 @@ import {
   NeuProgress,
   NeuToggle,
 } from '../../components/neu';
-import { toWibDateString } from '../../domain/date';
+import { getDataRepos } from '../../data';
+import { getWeekStartMondayWib, toWibDateString } from '../../domain/date';
+import { calculateRtWeeklyStats } from '../../domain/gamification';
 import type { Badge } from '../../domain/types';
-import { getRepositories } from '../../repositories';
 import { useAuthStore } from '../../stores/useAuthStore';
 
 interface BadgeDefinition {
@@ -93,13 +94,35 @@ export function KaderArisanPage() {
   const [selectedCode, setSelectedCode] = useState<string>('zero_galon');
   const [checks, setChecks] = useState<Record<string, boolean>>({});
   const [earnedBadges, setEarnedBadges] = useState<Badge[]>([]);
+  const [rtTargetReached, setRtTargetReached] = useState(false);
+  const [rtParticipationPct, setRtParticipationPct] = useState(0);
   const [granting, setGranting] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
 
+  const todayWib = toWibDateString();
+  const weekStart = getWeekStartMondayWib(todayWib);
+
   const loadBadges = async () => {
-    const repos = getRepositories();
-    // Isolasi hak akses: hanya lencana RT milik Kader
-    const list = await repos.badges.list({ householdId: rt });
+    const repos = getDataRepos();
+    // Isolasi hak akses: hanya lencana & statistik RT milik Kader
+    const [list, households, actions, ledger, targetStr] = await Promise.all([
+      repos.badges.list({ householdId: rt }),
+      repos.households.list({ rt }),
+      repos.actions.list({ rt }),
+      repos.points.list({ rt }),
+      repos.config.get('target_rt_persen'),
+    ]);
+    const target = Number(targetStr ?? 70) || 70;
+    const stats = calculateRtWeeklyStats(
+      households,
+      actions,
+      ledger,
+      weekStart,
+      target
+    );
+    const myStat = stats.find((s) => s.rt === rt);
+    setRtTargetReached(Boolean(myStat?.targetReached));
+    setRtParticipationPct(myStat?.participationPercent ?? 0);
     setEarnedBadges(list);
   };
 
@@ -111,16 +134,39 @@ export function KaderArisanPage() {
   const currentDef =
     ARISAN_BADGES.find((b) => b.code === selectedCode) ?? ARISAN_BADGES[0];
 
-  const earnedCodes = new Set(earnedBadges.map((b) => b.kode_lencana));
-  const alreadyEarned = earnedCodes.has(currentDef.code);
+  const isBadgeEarned = (code: string) => {
+    if (code === 'minggu_tanpa_plastik') {
+      // S7: Lencana mingguan dicek pada siklus minggu berjalan
+      return earnedBadges.some(
+        (b) => b.kode_lencana === code && b.tanggal >= weekStart
+      );
+    }
+    return earnedBadges.some((b) => b.kode_lencana === code);
+  };
 
-  const checkedCount = currentDef.requirements.filter(
-    (req) => Boolean(checks[`${currentDef.code}:${req.id}`])
+  const earnedCodes = new Set(
+    ARISAN_BADGES.filter((b) => isBadgeEarned(b.code)).map((b) => b.code)
+  );
+  const alreadyEarned = isBadgeEarned(currentDef.code);
+
+  const isReqChecked = (reqId: string) => {
+    // S7: Syarat 70% KK aktif dihitung otomatis dari data nyata RT
+    if (currentDef.code === 'minggu_tanpa_plastik' && reqId === 'target_rt') {
+      return rtTargetReached;
+    }
+    return Boolean(checks[`${currentDef.code}:${reqId}`]);
+  };
+
+  const checkedCount = currentDef.requirements.filter((req) =>
+    isReqChecked(req.id)
   ).length;
   const totalReqs = currentDef.requirements.length;
   const allMet = checkedCount === totalReqs && totalReqs > 0;
 
   const handleToggle = (reqId: string, value: boolean) => {
+    if (currentDef.code === 'minggu_tanpa_plastik' && reqId === 'target_rt') {
+      return;
+    }
     setFeedback(null);
     setChecks((prev) => ({
       ...prev,
@@ -133,7 +179,7 @@ export function KaderArisanPage() {
     setGranting(true);
     setFeedback(null);
     try {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       await repos.badges.grant({
         id: crypto.randomUUID(),
         household_id: rt,
@@ -238,15 +284,21 @@ export function KaderArisanPage() {
 
             <div className="divide-y divide-[#B5C2BA]/50">
               {currentDef.requirements.map((req) => {
-                const key = `${currentDef.code}:${req.id}`;
+                const isAutoTarget =
+                  currentDef.code === 'minggu_tanpa_plastik' &&
+                  req.id === 'target_rt';
                 return (
                   <div key={req.id} className="py-2.5">
                     <NeuToggle
-                      checked={Boolean(checks[key])}
-                      disabled={alreadyEarned}
+                      checked={isReqChecked(req.id)}
+                      disabled={alreadyEarned || isAutoTarget}
                       onChange={(val) => handleToggle(req.id, val)}
                       label={req.label}
-                      description={req.description}
+                      description={
+                        isAutoTarget
+                          ? `Dihitung otomatis dari data RT: saat ini ${rtParticipationPct}% KK aktif.`
+                          : req.description
+                      }
                     />
                   </div>
                 );

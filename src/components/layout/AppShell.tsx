@@ -1,54 +1,92 @@
-import { QrCode, Leaf } from 'lucide-react';
+import { useState } from 'react';
+import { QrCode, Leaf, RotateCcw, LogOut } from 'lucide-react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
-import { useAuthStore, type UserRole } from '../../stores/useAuthStore';
+import { getDataSource, resetDemoData } from '../../data';
+import {
+  getDefaultPathForRole,
+  useAuthStore,
+  type UserRole,
+} from '../../stores/useAuthStore';
 import { WargaBottomNav } from './WargaBottomNav';
 import { DesktopSidebar } from './DesktopSidebar';
 import { OfflineBanner, SyncStatusBadge } from './OfflineBanner';
 
-const ROLE_DEFAULT_PATH: Record<UserRole, string> = {
-  warga: '/',
-  kader: '/kader',
-  koordinator: '/koordinator',
-};
-
 export function AppShell() {
-  const { role, rt, rw, switchRole } = useAuthStore();
+  const { role, rt, rw, switchRole, logout } = useAuthStore();
   const navigate = useNavigate();
-  const isMockMode = import.meta.env.VITE_REPO_MODE !== 'sheets';
+  const [resetting, setResetting] = useState(false);
+  const isMockMode = getDataSource() === 'mock';
 
   const handleRoleChange = (nextRole: UserRole) => {
     switchRole(nextRole);
-    navigate(ROLE_DEFAULT_PATH[nextRole]);
+    navigate(getDefaultPathForRole(nextRole));
   };
 
-  const roleSwitcher = (
-    <div
-      role="group"
-      aria-label="Pilih peran demo"
-      className="inline-flex items-center gap-1 rounded-xl bg-[#D7E1DB] p-1"
-    >
-      {(['warga', 'kader', 'koordinator'] as const).map((r) => {
-        const active = role === r;
-        const label =
-          r === 'warga' ? 'Warga' : r === 'kader' ? 'Kader' : 'Koordinator';
-        return (
-          <button
-            key={r}
-            type="button"
-            onClick={() => handleRoleChange(r)}
-            aria-pressed={active}
-            className={[
-              'min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-colors',
-              active
-                ? 'bg-[#0F6B53] text-white shadow-sm'
-                : 'text-[#1F2D27] hover:bg-[#E3EAE5]',
-            ].join(' ')}
-          >
-            {label}
-          </button>
-        );
-      })}
+  const handleResetDemo = async () => {
+    setResetting(true);
+    try {
+      await resetDemoData();
+      window.location.reload();
+    } finally {
+      setResetting(false);
+    }
+  };
+
+  const handleLogout = () => {
+    logout();
+    navigate('/masuk', { replace: true });
+  };
+
+  const roleSwitcher = isMockMode ? (
+    <div className="flex flex-wrap items-center gap-2">
+      <div
+        role="group"
+        aria-label="Pilih peran demo"
+        className="inline-flex items-center gap-1 rounded-xl bg-[#D7E1DB] p-1"
+      >
+        {(['warga', 'kader', 'koordinator'] as const).map((r) => {
+          const active = role === r;
+          const label =
+            r === 'warga' ? 'Warga' : r === 'kader' ? 'Kader' : 'Koordinator';
+          return (
+            <button
+              key={r}
+              type="button"
+              onClick={() => handleRoleChange(r)}
+              aria-pressed={active}
+              className={[
+                'min-h-[40px] px-3 rounded-lg text-xs font-semibold transition-colors',
+                active
+                  ? 'bg-[#0F6B53] text-white shadow-sm'
+                  : 'text-[#1F2D27] hover:bg-[#E3EAE5]',
+              ].join(' ')}
+            >
+              {label}
+            </button>
+          );
+        })}
+      </div>
+
+      <button
+        type="button"
+        onClick={() => void handleResetDemo()}
+        disabled={resetting}
+        title="Reset data contoh ke kondisi awal"
+        className="min-h-[40px] px-2.5 rounded-xl bg-[#E3EAE5] border border-[#B5C2BA] text-[#1F2D27] text-xs font-semibold inline-flex items-center gap-1 hover:bg-[#D7E1DB]"
+      >
+        <RotateCcw className="w-3.5 h-3.5" aria-hidden="true" />
+        <span className="hidden sm:inline">Reset</span>
+      </button>
     </div>
+  ) : (
+    <button
+      type="button"
+      onClick={handleLogout}
+      className="min-h-[40px] px-3 rounded-xl bg-[#E3EAE5] border border-[#B5C2BA] text-[#1F2D27] text-xs font-semibold inline-flex items-center gap-1.5 hover:bg-[#D7E1DB]"
+    >
+      <LogOut className="w-3.5 h-3.5" aria-hidden="true" />
+      <span>Keluar</span>
+    </button>
   );
 
   if (role === 'warga') {
@@ -83,7 +121,7 @@ export function AppShell() {
           </div>
           <div className="max-w-lg mx-auto px-4 pb-2 flex items-center justify-between gap-2">
             <span className="text-xs font-medium text-[#4F6158]">
-              Mode tampilan:
+              {isMockMode ? 'Mode tampilan:' : 'Akun aktif:'}
             </span>
             {roleSwitcher}
           </div>

@@ -11,7 +11,7 @@ import {
   getWeeklyChallengeDays,
 } from './gamification';
 import { getWeekStartMondayWib } from './date';
-import { buildSeedData } from '../repositories/seed';
+import { buildSeedData } from '../data/mock/seed';
 
 describe('gamification pure functions & seed consistency', () => {
   const refDate = '2026-12-04'; // Jumat

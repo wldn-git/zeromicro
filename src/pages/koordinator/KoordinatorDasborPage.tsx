@@ -30,7 +30,7 @@ import {
 import { getWeekStartMondayWib, toWibDateString } from '../../domain/date';
 import { calculateRtWeeklyStats } from '../../domain/gamification';
 import type { Observation, RtWeeklyStat } from '../../domain/types';
-import { getRepositories } from '../../repositories';
+import { getDataRepos } from '../../data';
 import { downloadMusyawarahPdf } from '../../services/pdfReport';
 import { useAuthStore } from '../../stores/useAuthStore';
 
@@ -58,15 +58,15 @@ export function KoordinatorDasborPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       const todayWib = toWibDateString();
       const weekStart = getWeekStartMondayWib(todayWib);
 
       const [households, actions, ledger, obsList, targetStr] =
         await Promise.all([
-          repos.households.listByRt(),
+          repos.households.list(),
           repos.actions.list(),
-          repos.pointsLedger.list(),
+          repos.points.list(),
           repos.observations.list(),
           repos.config.get('target_rt_persen'),
         ]);
@@ -110,10 +110,10 @@ export function KoordinatorDasborPage() {
     };
   }, []);
 
-  const handleDownloadPdf = () => {
+  const handleDownloadPdf = async () => {
     if (!kpis) return;
     const todayWib = toWibDateString();
-    const filename = downloadMusyawarahPdf({
+    const filename = await downloadMusyawarahPdf({
       rw,
       generatedDateWib: todayWib,
       targetPercent,
@@ -158,7 +158,7 @@ export function KoordinatorDasborPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
-          <NeuButton variant="primary" onClick={handleDownloadPdf}>
+          <NeuButton variant="primary" onClick={() => void handleDownloadPdf()}>
             <FileDown className="w-5 h-5" aria-hidden="true" />
             <span>Buat Ringkasan Musyawarah Desa</span>
           </NeuButton>

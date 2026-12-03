@@ -6,7 +6,7 @@ import {
 } from './advocacy';
 import { getWeekStartMondayWib } from './date';
 import { calculateRtWeeklyStats } from './gamification';
-import { buildSeedData } from '../repositories/seed';
+import { buildSeedData } from '../data/mock/seed';
 
 describe('advocacy & coordinator analytics', () => {
   const refDate = '2026-12-04';

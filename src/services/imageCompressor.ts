@@ -35,8 +35,10 @@ function estimateDataUrlBytes(dataUrl: string): number {
 
 /**
  * Mengompres foto di sisi klien menggunakan <canvas>:
+ * - Mengisi latar putih sebelum drawImage agar PNG transparan tidak menjadi hitam
  * - Sisi terpanjang maksimal 1280px
- * - Menurunkan kualitas JPEG bertahap hingga ukuran < 200 KB
+ * - Menurunkan kualitas JPEG bertahap, lalu dimensi bila masih > 200 KB
+ * - Jika file asli sudah JPEG < 200 KB dan lebih kecil dari hasil encode, gunakan aslinya
  */
 export async function compressImageFile(
   file: File
@@ -47,6 +49,12 @@ export async function compressImageFile(
   let width = img.naturalWidth || img.width;
   let height = img.naturalHeight || img.height;
 
+  const isOriginalSmallJpeg =
+    (file.type === 'image/jpeg' || file.type === 'image/jpg') &&
+    file.size <= TARGET_MAX_BYTES &&
+    width <= MAX_DIMENSION &&
+    height <= MAX_DIMENSION;
+
   if (width > MAX_DIMENSION || height > MAX_DIMENSION) {
     const scale = MAX_DIMENSION / Math.max(width, height);
     width = Math.max(1, Math.round(width * scale));
@@ -54,30 +62,55 @@ export async function compressImageFile(
   }
 
   const canvas = document.createElement('canvas');
-  canvas.width = width;
-  canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) {
     throw new Error('Browser tidak mendukung kompresi gambar Canvas.');
   }
 
-  ctx.drawImage(img, 0, 0, width, height);
-
   const mimeType = 'image/jpeg';
-  let quality = 0.8;
-  let dataUrl = canvas.toDataURL(mimeType, quality);
-  let sizeBytes = estimateDataUrlBytes(dataUrl);
 
-  while (sizeBytes > TARGET_MAX_BYTES && quality > 0.4) {
+  const encode = (w: number, h: number, quality: number) => {
+    canvas.width = w;
+    canvas.height = h;
+    ctx.fillStyle = '#FFFFFF';
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(img, 0, 0, w, h);
+    const dataUrl = canvas.toDataURL(mimeType, quality);
+    return { dataUrl, sizeBytes: estimateDataUrlBytes(dataUrl) };
+  };
+
+  let quality = 0.8;
+  let result = encode(width, height, quality);
+
+  while (result.sizeBytes > TARGET_MAX_BYTES && quality > 0.4) {
     quality = Number((quality - 0.1).toFixed(2));
-    dataUrl = canvas.toDataURL(mimeType, quality);
-    sizeBytes = estimateDataUrlBytes(dataUrl);
+    result = encode(width, height, quality);
+  }
+
+  // Jika masih > 200 KB pada kualitas 0.4, perkecil dimensi bertahap
+  let scaleAttempts = 0;
+  while (result.sizeBytes > TARGET_MAX_BYTES && scaleAttempts < 3) {
+    width = Math.max(320, Math.round(width * 0.8));
+    height = Math.max(320, Math.round(height * 0.8));
+    result = encode(width, height, 0.5);
+    scaleAttempts += 1;
+  }
+
+  if (isOriginalSmallJpeg && file.size < result.sizeBytes) {
+    return {
+      dataUrl: rawDataUrl,
+      mimeType: 'image/jpeg',
+      sizeBytes: file.size,
+      originalSizeBytes: file.size,
+      width: img.naturalWidth || img.width,
+      height: img.naturalHeight || img.height,
+    };
   }
 
   return {
-    dataUrl,
+    dataUrl: result.dataUrl,
     mimeType,
-    sizeBytes,
+    sizeBytes: result.sizeBytes,
     originalSizeBytes: file.size,
     width,
     height,

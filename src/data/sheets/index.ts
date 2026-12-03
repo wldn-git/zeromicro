@@ -5,15 +5,18 @@ import type {
   Challenge,
   ConfigItem,
   Household,
+  LocalPhoto,
   Observation,
   PointsLedger,
+  User,
 } from '../types';
-import type { SheetsClient } from './client';
+import { createSheetsClient, type SheetsClient } from './client';
 import type { Job, StoredPhoto } from './db';
 import { SyncQueue, type FlushHandlers } from './syncQueue';
 
 export interface SheetsReposOptions {
   client: SheetsClient;
+  apiUrl?: string;
   syncQueue?: SyncQueue;
   /** Menentukan apakah langsung mencoba flush saat submit (default: navigator.onLine). */
   isOnline?: () => boolean;
@@ -66,6 +69,19 @@ export function createSheetsDataRepos(options: SheetsReposOptions): DataRepos {
       },
     },
 
+    users: {
+      async whoami(token) {
+        if (options.apiUrl) {
+          const authClient = createSheetsClient({
+            apiUrl: options.apiUrl,
+            getToken: () => token,
+          });
+          return authClient.post<User | null>('whoami', {});
+        }
+        return client.post<User | null>('whoami', {});
+      },
+    },
+
     actions: {
       async list(filter) {
         return client.post<Action[]>('listActions', filter ?? {});
@@ -73,6 +89,10 @@ export function createSheetsDataRepos(options: SheetsReposOptions): DataRepos {
 
       async submit(input) {
         const id = input.id ?? crypto.randomUUID();
+        const storedPhoto = input.local_photo_id
+          ? await syncQueue.getPhoto(input.local_photo_id)
+          : undefined;
+
         const record: Action = {
           id,
           household_id: input.household_id,
@@ -89,6 +109,14 @@ export function createSheetsDataRepos(options: SheetsReposOptions): DataRepos {
           id,
           type: 'action',
           payload: record as unknown as Record<string, unknown>,
+          photo: storedPhoto
+            ? {
+                id: storedPhoto.id,
+                dataUrl: storedPhoto.dataUrl,
+                mimeType: storedPhoto.mimeType,
+                sizeBytes: storedPhoto.sizeBytes,
+              }
+            : undefined,
         });
         await flushIfOnline();
         return record;
@@ -106,6 +134,10 @@ export function createSheetsDataRepos(options: SheetsReposOptions): DataRepos {
 
       async submit(input) {
         const id = input.id ?? crypto.randomUUID();
+        const storedPhoto = input.local_photo_id
+          ? await syncQueue.getPhoto(input.local_photo_id)
+          : undefined;
+
         const record: Observation = {
           id,
           rt: input.rt,
@@ -126,6 +158,14 @@ export function createSheetsDataRepos(options: SheetsReposOptions): DataRepos {
           id,
           type: 'observation',
           payload: record as unknown as Record<string, unknown>,
+          photo: storedPhoto
+            ? {
+                id: storedPhoto.id,
+                dataUrl: storedPhoto.dataUrl,
+                mimeType: storedPhoto.mimeType,
+                sizeBytes: storedPhoto.sizeBytes,
+              }
+            : undefined,
         });
         await flushIfOnline();
         return record;
@@ -185,6 +225,39 @@ export function createSheetsDataRepos(options: SheetsReposOptions): DataRepos {
         return client.post<ConfigItem[]>('listConfig', {});
       },
     },
+
+    media: {
+      async saveLocalPhoto(photo: LocalPhoto) {
+        await syncQueue.savePhoto({
+          id: photo.id,
+          dataUrl: photo.dataUrl,
+          mimeType: photo.mimeType,
+          sizeBytes: photo.sizeBytes,
+          createdAt: Date.now(),
+        });
+        return photo;
+      },
+      async getLocalPhoto(id) {
+        const found = await syncQueue.getPhoto(id);
+        if (!found) return undefined;
+        return {
+          id: found.id,
+          dataUrl: found.dataUrl,
+          mimeType: found.mimeType,
+          sizeBytes: found.sizeBytes,
+          createdAt: new Date(found.createdAt).toISOString(),
+        };
+      },
+      async uploadPhoto(localPhotoId) {
+        const photo = await syncQueue.getPhoto(localPhotoId);
+        if (!photo) throw new Error('Foto lokal tidak ditemukan.');
+        return handlers.uploadPhoto(photo);
+      },
+    },
+
+    async getPendingRecordIds() {
+      return syncQueue.getPendingRecordIds();
+    },
   };
 }
 
@@ -199,6 +272,8 @@ export {
 export {
   SyncQueue,
   MAX_BACKOFF_MS,
+  STUCK_SENDING_MS,
+  SYNCED_RETENTION_MS,
   classifySyncError,
   computeExponentialBackoffMs,
   requestPersistentStorage,

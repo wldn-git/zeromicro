@@ -16,7 +16,7 @@ import {
   calculateStreakDays,
 } from '../../domain/gamification';
 import type { Action, Household, PointsLedger } from '../../domain/types';
-import { getRepositories } from '../../repositories';
+import { getDataRepos } from '../../data';
 import { useAuthStore } from '../../stores/useAuthStore';
 
 interface HouseholdRow {
@@ -37,16 +37,16 @@ export function KaderDaftarKkPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       const todayWib = toWibDateString();
       const weekStart = getWeekStartMondayWib(todayWib);
       const weekDays = new Set(getWeekDaysWib(weekStart));
 
       // Isolasi hak akses ketat: hanya muat data RT milik Kader
       const [households, actions, ledger, targetStr] = await Promise.all([
-        repos.households.listByRt(rt),
+        repos.households.list({ rt }),
         repos.actions.list({ rt }),
-        repos.pointsLedger.list({ rt }),
+        repos.points.list({ rt }),
         repos.config.get('target_rt_persen'),
       ]);
 

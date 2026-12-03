@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { getWeekStartMondayWib } from './date';
 import { evaluateBadgeCatalog } from './badges';
 import { calculateRtWeeklyStats } from './gamification';
-import { buildSeedData } from '../repositories/seed';
+import { buildSeedData } from '../data/mock/seed';
 
 describe('badge catalog evaluator', () => {
   const refDate = '2026-12-04';

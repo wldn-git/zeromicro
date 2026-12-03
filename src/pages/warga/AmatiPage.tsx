@@ -20,7 +20,7 @@ import type {
   ObservationType,
   ParticleDominance,
 } from '../../domain/types';
-import { getRepositories } from '../../repositories';
+import { getDataRepos } from '../../data';
 import {
   compressImageFile,
   formatKb,
@@ -63,7 +63,7 @@ export function AmatiPage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const loadObservations = async () => {
-    const repos = getRepositories();
+    const repos = getDataRepos();
     const list = await repos.observations.list();
     setObservations(list);
   };
@@ -130,7 +130,7 @@ export function AmatiPage() {
 
     setSubmitting(true);
     try {
-      const repos = getRepositories();
+      const repos = getDataRepos();
       let photoId: string | undefined;
       let fotoUrl = '/icons/icon-192.png';
 
