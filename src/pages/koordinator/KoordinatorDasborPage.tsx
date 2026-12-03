@@ -51,7 +51,6 @@ export function KoordinatorDasborPage() {
   const [targetPercent, setTargetPercent] = useState(70);
   const [loading, setLoading] = useState(true);
   const [pdfNotice, setPdfNotice] = useState<string | null>(null);
-  const [sheetsNotice, setSheetsNotice] = useState<string | null>(null);
 
   const sheetsUrl = import.meta.env.VITE_SHEETS_URL ?? '';
 
@@ -163,30 +162,17 @@ export function KoordinatorDasborPage() {
             <span>Buat Ringkasan Musyawarah Desa</span>
           </NeuButton>
 
-          {role === 'koordinator' &&
-            (sheetsUrl ? (
-              <a
-                href={sheetsUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="min-h-[48px] px-4 py-3 rounded-2xl font-bold text-sm bg-[#E3EAE5] text-[#0F6B53] neu-raised-sm inline-flex items-center gap-2 hover:bg-[#D7E1DB]"
-              >
-                <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                <span>Buka data mentah di Google Sheets</span>
-              </a>
-            ) : (
-              <NeuButton
-                variant="secondary"
-                onClick={() =>
-                  setSheetsNotice(
-                    'Tautan Google Sheets belum diisi. Tambahkan VITE_SHEETS_URL di file .env setelah spreadsheet ZeroMikro_DB dibuat.'
-                  )
-                }
-              >
-                <ExternalLink className="w-4 h-4" aria-hidden="true" />
-                <span>Buka data mentah di Google Sheets</span>
-              </NeuButton>
-            ))}
+          {role === 'koordinator' && sheetsUrl && (
+            <a
+              href={sheetsUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="min-h-[48px] px-4 py-3 rounded-2xl font-bold text-sm bg-[#E3EAE5] text-[#0F6B53] neu-raised-sm inline-flex items-center gap-2 hover:bg-[#D7E1DB]"
+            >
+              <ExternalLink className="w-4 h-4" aria-hidden="true" />
+              <span>Buka data mentah di Google Sheets</span>
+            </a>
+          )}
         </div>
       </NeuCard>
 
@@ -203,17 +189,6 @@ export function KoordinatorDasborPage() {
             aria-hidden="true"
           />
           <p className="text-sm font-bold text-[#1F2D27]">{pdfNotice}</p>
-        </NeuCard>
-      )}
-
-      {sheetsNotice && (
-        <NeuCard
-          variant="raised-sm"
-          padding="sm"
-          role="status"
-          className="border border-[#0F6B53]/40 bg-[#D7E1DB] px-4 py-3 text-xs sm:text-sm font-semibold text-[#1F2D27]"
-        >
-          {sheetsNotice}
         </NeuCard>
       )}
 

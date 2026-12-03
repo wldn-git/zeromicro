@@ -4,7 +4,7 @@ import type { User, UserRole } from '../domain/types';
 
 export type { UserRole };
 
-export interface DemoSession {
+export interface UserSession {
   role: UserRole;
   userId: string;
   householdId: string;
@@ -15,7 +15,7 @@ export interface DemoSession {
   authenticated: boolean;
 }
 
-const ROLE_PRESETS: Record<UserRole, DemoSession> = {
+const ROLE_PRESETS: Record<UserRole, UserSession> = {
   warga: {
     role: 'warga',
     userId: 'usr-warga-jawin',
@@ -30,7 +30,7 @@ const ROLE_PRESETS: Record<UserRole, DemoSession> = {
     role: 'kader',
     userId: 'usr-kader-03',
     householdId: 'hh-rt03-04',
-    userName: 'Ibu Sari (Kader RT 03)',
+    userName: 'Ibu Sari',
     householdName: 'Kader RT 03',
     rt: 'RT 03',
     rw: 'RW 05',
@@ -54,8 +54,8 @@ export function getDefaultPathForRole(role: UserRole): string {
   return '/';
 }
 
-interface AuthState extends DemoSession {
-  switchRole: (role: UserRole) => void;
+interface AuthState extends UserSession {
+  enterAsRole: (role: UserRole) => void;
   loginWithUser: (user: User, token: string, householdName?: string) => void;
   logout: () => void;
 }
@@ -64,7 +64,8 @@ export const useAuthStore = create<AuthState>()(
   persist(
     (set) => ({
       ...ROLE_PRESETS.warga,
-      switchRole: (role) => set(ROLE_PRESETS[role]),
+      authenticated: false,
+      enterAsRole: (role) => set(ROLE_PRESETS[role]),
       loginWithUser: (user, token, householdName) => {
         if (typeof localStorage !== 'undefined') {
           localStorage.setItem('zeromikro_token', token);
@@ -97,7 +98,7 @@ export const useAuthStore = create<AuthState>()(
       },
     }),
     {
-      name: 'zeromikro_auth',
+      name: 'zeromikro_auth_v2',
     }
   )
 );

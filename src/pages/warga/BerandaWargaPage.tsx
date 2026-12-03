@@ -16,7 +16,7 @@ import {
   NeuDayDot,
   NeuProgress,
 } from '../../components/neu';
-import { getDataRepos, getDataSource } from '../../data';
+import { getDataRepos } from '../../data';
 import { getWeekStartMondayWib, toWibDateString } from '../../domain/date';
 import {
   ACTION_LABELS,
@@ -61,7 +61,6 @@ export function BerandaWargaPage() {
   const navigate = useNavigate();
   const [data, setData] = useState<DashboardData | null>(null);
   const [loading, setLoading] = useState(true);
-  const isMockMode = getDataSource() === 'mock';
 
   useEffect(() => {
     let active = true;
@@ -165,20 +164,13 @@ export function BerandaWargaPage() {
     <div className="space-y-5">
       {/* Header Kartu Timbul */}
       <NeuCard variant="raised" padding="md" className="space-y-4">
-        <div className="flex items-start justify-between gap-2">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-wide text-[#0F6B53]">
-              {getGreetingWib()} · {rt} · {rw}
-            </p>
-            <h1 className="text-2xl font-extrabold text-[#1F2D27] mt-0.5">
-              {householdName}
-            </h1>
-          </div>
-          {isMockMode && (
-            <span className="px-2.5 py-1 rounded-full text-xs font-bold bg-[#D7E1DB] text-[#1F2D27] shrink-0">
-              Data contoh
-            </span>
-          )}
+        <div>
+          <p className="text-xs font-bold uppercase tracking-wide text-[#0F6B53]">
+            {getGreetingWib()} · {rt} · {rw}
+          </p>
+          <h1 className="text-2xl font-extrabold text-[#1F2D27] mt-0.5">
+            {householdName}
+          </h1>
         </div>
 
         {/* Kartu Poin Keluarga & Seri Aksi Berdampingan */}

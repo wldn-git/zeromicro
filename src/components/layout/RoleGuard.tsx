@@ -13,8 +13,8 @@ export interface RoleGuardProps {
 }
 
 /**
- * Menjaga agar rute hanya bisa diakses oleh peran yang sesuai
- * (dan mengarahkan ke /masuk bila mode sheets belum login dengan token).
+ * Menjaga agar rute hanya bisa diakses oleh pengguna yang sudah masuk
+ * dengan peran yang sesuai; jika belum masuk arahkan ke landing page /masuk.
  */
 export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
   const { role, authenticated } = useAuthStore();
@@ -23,7 +23,7 @@ export function RoleGuard({ allowedRoles, children }: RoleGuardProps) {
     typeof localStorage !== 'undefined' &&
     Boolean(localStorage.getItem('zeromikro_token'));
 
-  if (isSheetsMode && (!authenticated || !hasToken)) {
+  if (!authenticated || (isSheetsMode && !hasToken)) {
     return <Navigate to="/masuk" replace />;
   }
 
